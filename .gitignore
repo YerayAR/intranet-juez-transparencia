@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+progreso_juez.json
+.vscode/
+.DS_Store
