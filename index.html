@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Intranet Juez · T-Canaria &amp; Transparencia</title>
+  <link rel="stylesheet" href="/static/codemirror.min.css" />
+  <link rel="stylesheet" href="/static/material-darker.min.css" />
+  <script src="/static/codemirror.min.js"></script>
+  <script src="/static/python.min.js"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -212,46 +216,24 @@
       min-height: 240px;
       background: #070b14;
       overflow: hidden;
+      display: flex;
+      flex-direction: column;
     }
-    pre#code-backdrop,
-    textarea#code-editor {
-      position: absolute;
-      inset: 0;
-      width: 100%;
+    .CodeMirror {
+      flex: 1;
       height: 100%;
-      margin: 0;
-      padding: 14px 16px;
-      border: none;
-      outline: none;
       font-family: var(--mono);
-      font-size: 13px;
+      font-size: 13.5px;
       line-height: 1.5;
-      tab-size: 4;
-      white-space: pre-wrap;
-      word-wrap: break-word;
-      overflow-y: auto;
-      overflow-x: hidden;
+      background: #070b14 !important;
     }
-    pre#code-backdrop {
-      pointer-events: none;
-      color: #e2e8f0;
-      background: transparent;
-      z-index: 1;
-    }
-    textarea#code-editor {
-      resize: none;
-      background: transparent;
-      color: transparent;
-      caret-color: #38bdf8;
-      z-index: 2;
-    }
-    textarea#code-editor::selection {
-      background: rgba(56, 189, 248, 0.28);
-      color: transparent;
+    .CodeMirror-gutters {
+      background: #0b1120 !important;
+      border-right: 1px solid var(--border) !important;
     }
     .tok-com { color: #6a9955; font-style: italic; }
     .tok-str { color: #ce9178; }
-    .tok-kw  { color: #c586c0; font-weight: 600; }
+    .tok-kw  { color: #c586c0; }
     .tok-bi  { color: #4ec9b0; }
     .tok-fn  { color: #dcdcaa; }
     .tok-num { color: #b5cea8; }
@@ -360,6 +342,7 @@
       <span>Intranet Juez · Beca Comisionado de Transparencia</span>
     </div>
     <div class="header-right">
+      <button class="action primary" id="btn-roadmap">Ruta de aprendizaje</button>
       <button class="action primary" id="btn-glossary">Glosario de términos (ICIO, ICS, ITV...)</button>
       <span class="score-pill">Puntuación total: <strong id="total-score">0</strong> / <span id="max-total-score">1400</span> pts</span>
       <button class="action" id="btn-reset-all" title="Borrar puntuaciones guardadas">Reiniciar progreso</button>
@@ -396,6 +379,11 @@
         <pre class="box" id="p-chuleta" style="border-color:#0284c7; color:#bae6fd;"></pre>
       </div>
 
+      <div id="didactic-wrap" style="margin-top:14px; background:rgba(14,124,123,0.10); border:1px solid #0e7c7b; border-radius:8px; padding:10px 12px;">
+        <div class="section-lbl" style="margin:0 0 6px; color:#2dd4bf;">Guía didáctica paso a paso</div>
+        <div id="p-didactic" style="font-size:13px; line-height:1.5; color:#cbd5e1;"></div>
+      </div>
+
       <details>
         <summary>Ver pistas (estilo LeetCode)</summary>
         <ul class="req-list hint-box" id="p-hints" style="margin-top:8px;"></ul>
@@ -408,11 +396,16 @@
         <div class="btn-group">
           <button class="action" id="btn-template">Restaurar plantilla</button>
           <button class="action" id="btn-solution">Cargar solución</button>
+          <button class="action" id="btn-explain" title="Añade comentarios # explicando línea a línea qué hace la solución">💬 Comentar solución</button>
+          <button class="action primary" id="btn-play" title="Ejecuta tu código con tus propias variables y muestra los print()">▶ Probar variables</button>
           <button class="action run-btn" id="btn-run">Evaluar (Ctrl+Enter)</button>
         </div>
       </div>
+      <div style="padding:7px 14px; background:#0d1526; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px;">
+        <span style="font-size:12px; color:#2dd4bf; font-weight:600; white-space:nowrap;">Prueba rápida:</span>
+        <input id="play-snippet" type="text" spellcheck="false" style="flex:1; background:#070b14; border:1px solid var(--border); border-radius:6px; color:#e2e8f0; font-family:var(--mono); font-size:12.5px; padding:5px 9px; outline:none;" placeholder="Ej: print(mi_funcion(9.5, 0.8)) — cambia valores y pulsa ▶ Probar variables" />
+      </div>
       <div class="editor-wrap">
-        <pre id="code-backdrop" aria-hidden="true"><code id="code-highlight"></code></pre>
         <textarea id="code-editor" spellcheck="false"></textarea>
       </div>
       <div class="results-pane" id="results-pane">
@@ -474,8 +467,8 @@
     }
 
     function selectProblem(id) {
-      if (currentId && document.getElementById("code-editor").value) {
-        PROGRESS.codes[String(currentId)] = document.getElementById("code-editor").value;
+      if (currentId && typeof cm !== "undefined" && getEditorCode()) {
+        PROGRESS.codes[String(currentId)] = getEditorCode();
       }
       currentId = id;
       const p = PROBLEMS.find((x) => x.id === id);
@@ -498,13 +491,28 @@
         chWrap.style.display = "none";
       }
       document.getElementById("p-hints").innerHTML = p.pistas.map((h) => `<li>${h}</li>`).join("");
+      renderDidactic(id);
+      const exLine = (p.ejemplo || "").split("\n")[0].trim();
+      const playEl = document.getElementById("play-snippet");
+      if (playEl) {
+        if (exLine.startsWith("Input:")) {
+          const arg = exLine.slice(6).trim();
+          const fnMatch = (p.firma || "").match(/def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/);
+          playEl.value = fnMatch ? `print(${fnMatch[1]}(${arg}))` : `print(${arg})`;
+        } else if (exLine && !exLine.startsWith("#") && !exLine.startsWith("{")) {
+          const expr = exLine.split("->")[0].trim();
+          playEl.value = expr.startsWith("print(") ? expr : `print(${expr})`;
+        } else {
+          playEl.value = "";
+        }
+      }
       setEditorCode(PROGRESS.codes[String(id)] || p.plantilla);
       document.getElementById("results-pane").innerHTML = `<div style="color:var(--muted); font-size:13px;">Listo para evaluar el ejercicio ${id}.</div>`;
     }
 
     async function runEvaluation() {
       const pane = document.getElementById("results-pane");
-      const code = document.getElementById("code-editor").value;
+      const code = getEditorCode();
       PROGRESS.codes[String(currentId)] = code;
       pane.innerHTML = `<div style="color:var(--accent); font-size:13px;">Ejecutando pruebas en subproceso aislado...</div>`;
       const res = await fetch("/api/evaluate", {
@@ -604,21 +612,96 @@
       return out;
     }
 
-    function syncHighlight() {
-      const ed = document.getElementById("code-editor");
-      const hi = document.getElementById("code-highlight");
-      const bd = document.getElementById("code-backdrop");
-      hi.innerHTML = highlightPython(ed.value);
-      bd.scrollTop = ed.scrollTop;
-      bd.scrollLeft = ed.scrollLeft;
+    let cm = null;
+    function getEditorCode() {
+      return cm ? cm.getValue() : document.getElementById("code-editor").value;
     }
 
     function setEditorCode(val) {
-      const ed = document.getElementById("code-editor");
-      ed.value = val;
-      syncHighlight();
+      if (cm) {
+        cm.setValue(val || "");
+        cm.refresh();
+      } else {
+        document.getElementById("code-editor").value = val || "";
+      }
     }
 
+    async function runPlayground() {
+      const pane = document.getElementById("results-pane");
+      const code = getEditorCode();
+      const snippet = (document.getElementById("play-snippet")?.value || "").trim();
+      pane.innerHTML = `<div style="color:var(--accent); font-size:13px;">Ejecutando prueba rápida en Python...</div>`;
+      const res = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, snippet }),
+      });
+      const r = await res.json();
+      const out = r.stdout ? escapeHtml(r.stdout) : "<span style='color:var(--muted);'>(Sin salida en pantalla. Usa print(...) en el código o en Prueba rápida)</span>";
+      const err = r.stderr ? `<pre class="box" style="margin-top:8px; border-color:var(--err); color:#fca5a5;">${escapeHtml(r.stderr)}</pre>` : "";
+      pane.innerHTML = `
+        <div class="res-header">
+          <span class="${r.ok ? "status-ok" : "status-err"}"><strong>${r.ok ? "▶ Ejecución completada" : "✘ Error en la ejecución"}</strong></span>
+          <span style="color:var(--muted);">Tiempo: ${r.ms} ms</span>
+        </div>
+        <pre class="box" style="border-color:${r.ok ? "#0284c7" : "var(--err)"}; color:#e2e8f0;">${out}</pre>
+        ${err}
+      `;
+    }
+
+    function annotatePython(code) {
+      const rules = [
+        [/^\s*(?:async\s+)?def\s+([a-zA-Z_]\w*)/, (m) => `Define la función '${m[1]}' con los parámetros requeridos`],
+        [/^\s*class\s+([a-zA-Z_]\w*)/, (m) => `Define la clase '${m[1]}' para encapsular estado y métodos`],
+        [/^\s*return\b/, () => `Devuelve el resultado final de la función`],
+        [/^\s*for\s+(.+?)\s+in\s+(.+?):/, (m) => `Recorre cada elemento '${m[1].trim()}' dentro de '${m[2].trim()}'`],
+        [/^\s*if\s+not\s+/, () => `Comprueba el caso límite (vacío, falso o nulo) antes de seguir`],
+        [/^\s*if\s+.*contenido.*==\s*0/, () => `Regla ITCanarias: si contenido es 0, toda la obligación vale 0`],
+        [/^\s*if\s+/, () => `Evalúa esta condición; solo entra si se cumple (True)`],
+        [/^\s*elif\s+/, () => `Si no se cumplió la condición anterior, prueba esta alternativa`],
+        [/^\s*else\s*:/, () => `Caso por defecto cuando no se cumple ninguna condición previa`],
+        [/^\s*try\s*:/, () => `Intenta ejecutar este bloque controlando posibles errores`],
+        [/^\s*except\b/, () => `Captura el error si falla el bloque try para no romper el programa`],
+        [/\.append\(/, () => `Añade este elemento al final de la lista`],
+        [/\bmin\s*\(\s*10/, () => `Aplica el techo máximo de 10 puntos (nunca pasa de 10)`],
+        [/\bround\s*\(/, () => `Redondea el número decimal para evitar imprecisiones de coma flotante`],
+        [/\bsorted\s*\(/, () => `Ordena los elementos según el criterio indicado en key=`],
+        [/\brange\s*\(/, () => `Genera una secuencia numérica de índices/pasos`],
+        [/0\.40|0\.30|0\.20/, () => `Multiplica por los pesos oficiales ITCanarias (40% cont., 30% act., 20% reut.)`],
+        [/60000|5000/, () => `Comprueba los umbrales económicos de la Ley 12/2014`],
+        [/\.startswith\(/, () => `Comprueba si los primeros bytes/caracteres coinciden con la firma`],
+        [/^\s*raise\b/, () => `Lanza una excepción explícita para señalar un error controlado`],
+      ];
+
+      return code.split("\n").map((line) => {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith('"""') || trimmed.startsWith("'''")) {
+          return line;
+        }
+        // Evita comentar si ya tiene un comentario al final (ignorando # dentro de strings simples)
+        if (/\s#[^'"]*$/.test(line)) return line;
+        for (const [re, msgFn] of rules) {
+          const m = line.match(re);
+          if (m) return `${line}  # ${msgFn(m)}`;
+        }
+        return line;
+      }).join("\n");
+    }
+
+    document.getElementById("btn-explain").onclick = async () => {
+      let code = getEditorCode();
+      if (!code.trim() || code.includes("TODO") || code.includes("pass")) {
+        const res = await fetch(`/api/solution/${currentId}`);
+        const data = await res.json();
+        code = data.solucion;
+      }
+      setEditorCode(annotatePython(code));
+    };
+
+    document.getElementById("btn-play").onclick = runPlayground;
+    document.getElementById("play-snippet").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); runPlayground(); }
+    });
     document.getElementById("btn-run").onclick = runEvaluation;
     document.getElementById("btn-template").onclick = () => {
       const p = PROBLEMS.find((x) => x.id === currentId);
@@ -636,30 +719,36 @@
       selectProblem(currentId);
     };
 
-    const editor = document.getElementById("code-editor");
-    const backdrop = document.getElementById("code-backdrop");
-    editor.addEventListener("input", syncHighlight);
-    editor.addEventListener("scroll", () => {
-      backdrop.scrollTop = editor.scrollTop;
-      backdrop.scrollLeft = editor.scrollLeft;
-    });
-    editor.addEventListener("keydown", (e) => {
-      if (e.key === "Tab") {
-        e.preventDefault();
-        const start = editor.selectionStart;
-        const end = editor.selectionEnd;
-        editor.value = editor.value.substring(0, start) + "    " + editor.value.substring(end);
-        editor.selectionStart = editor.selectionEnd = start + 4;
-        syncHighlight();
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-        e.preventDefault();
-        runEvaluation();
+    cm = CodeMirror.fromTextArea(document.getElementById("code-editor"), {
+      mode: "python",
+      theme: "material-darker",
+      lineNumbers: true,
+      indentUnit: 4,
+      tabSize: 4,
+      indentWithTabs: false,
+      extraKeys: {
+        "Tab": (inst) => inst.replaceSelection("    ", "end"),
+        "Ctrl-Enter": () => runEvaluation(),
+        "Cmd-Enter": () => runEvaluation()
       }
     });
 
     init();
   </script>
+
+  <!-- Modal Ruta de aprendizaje -->
+  <div class="modal-backdrop" id="roadmap-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <strong style="font-size:15px;">Ruta de aprendizaje recomendada (Nivel 0 → 1 → 2)</strong>
+          <div style="font-size:12px; color:var(--muted);">Haz clic en cualquier ejercicio para ir directo a él.</div>
+        </div>
+        <button class="action" id="btn-close-roadmap">Cerrar (Esc)</button>
+      </div>
+      <div class="modal-body" id="roadmap-list"></div>
+    </div>
+  </div>
 
   <!-- Modal Glosario -->
   <div class="modal-backdrop" id="glossary-modal">
@@ -679,6 +768,127 @@
   </div>
 
   <script>
+    const DIDACTIC_GUIDE = {
+      101: {
+        paraQue: "Calcula la nota oficial ITCanarias sumando la nota obligatoria (ICPA) y los puntos extra voluntarios (ITV), sin pasar nunca de 10.",
+        pasos: ["Suma <code>icpa + itv</code>.", "Usa <code>min(10.0, suma)</code> para aplicar el techo.", "Redondea a 2 decimales con <code>round(..., 2)</code>."],
+        ojo: "Si ICPA=9.5 e ITV=0.8, la suma es 10.3, pero debes devolver 10.0."
+      },
+      102: {
+        paraQue: "Simula cómo T-Canaria puntúa una única obligación de publicidad activa con sus 5 pesos oficiales.",
+        pasos: ["Lee <code>ob['contenido']</code>; si es <code>0</code>, devuelve <code>0.0</code> al instante.", "Si es mayor que 0, multiplica cada criterio por su peso (0.40, 0.30, 0.20, 0.05, 0.05).", "Suma todo y redondea."],
+        ojo: "La regla de oro del ITCanarias: si Contenido = 0, toda la obligación vale 0 aunque el resto sea 100."
+      },
+      103: {
+        paraQue: "Resume el estado de verificación de enlaces (verde, ámbar o rojo) de un portal tras pasar el robot HTTP.",
+        pasos: ["Crea un diccionario contador con las claves pedidas a 0.", "Recorre la lista de estados con un bucle <code>for</code>.", "Incrementa el contador correspondiente en cada vuelta."],
+        ojo: "Asegúrate de devolver todas las claves aunque alguna tenga 0."
+      },
+      104: {
+        paraQue: "Determina qué entidades privadas están obligadas por el art. 3 de la Ley 12/2014 según las subvenciones recibidas.",
+        pasos: ["Crea una lista vacía para guardar los nombres obligados.", "Recorre las entidades y comprueba los umbrales de subvención.", "Añade con <code>.append()</code> las que cumplan la condición."],
+        ojo: "Revisa bien los operadores <code>&gt;</code> frente a <code>&gt;=</code> en los umbrales."
+      },
+      105: {
+        paraQue: "Normaliza URLs de portales antes de auditarlas y detecta fechas de actualización imposibles (futuras).",
+        pasos: ["Usa <code>.strip()</code> y limpia barras finales sobrantes.", "Convierte o compara la fecha con la fecha de referencia.", "Devuelve el resultado limpio según la firma."],
+        ojo: "Cuidado con espacios al principio/final o mayúsculas en el protocolo <code>HTTPS://</code>."
+      },
+      106: {
+        paraQue: "Prepara lotes pequeños (<em>chunking</em>) para enviar datos masivos a la API sin superar el límite por petición.",
+        pasos: ["Usa <code>range(0, len(lista), tam_lote)</code>.", "Corta cada trozo con <em>slicing</em>: <code>lista[i : i + tam_lote]</code>.", "Devuelve la lista de lotes."],
+        ojo: "Si el tamaño del lote es inválido o la lista está vacía, evita bucles infinitos."
+      },
+      1: {
+        paraQue: "Es el núcleo del cálculo oficial: agrega todas las obligaciones (ICIO), el soporte web (ICS) y el ITV, y detecta los 3 peores ítems.",
+        pasos: ["Calcula la puntuación de cada obligación (aplicando <code>contenido == 0</code>).", "Obtén la media (ICIO), combínala con ICS (70%/30%) para sacar ICPA y suma ITV con techo 10.", "Ordena las obligaciones de menor a mayor nota y extrae las 3 peores."],
+        ojo: "Controla listas vacías para no dividir entre cero."
+      },
+      2: {
+        paraQue: "Simula el verificador HTTP de T-Canaria para detectar enlaces rotos (404), redirecciones (302) o bloqueos anti-bot (WAF 403).",
+        pasos: ["Recorre o lanza las comprobaciones asíncronas según la firma.", "Clasifica cada URL según su código HTTP y latencia.", "Devuelve el resumen estructurado."],
+        ojo: "Un 403 por WAF requiere revisión manual, no es lo mismo que un 404."
+      },
+      3: {
+        paraQue: "Detecta el formato real de un archivo (PDF, ZIP/XLSX/ODS, JSON, CSV) mirando sus bytes mágicos, no solo su extensión.",
+        pasos: ["Comprueba primero las cabeceras binarias (ej. <code>b'%PDF-'</code>, <code>b'PK\\x03\\x04'</code>).", "Asigna la puntuación de Reutilización (100, 50 o 25).", "Devuelve formato real y puntos."],
+        ojo: "Un archivo llamado <code>datos.csv</code> puede ser en realidad un PDF renombrado."
+      },
+      4: {
+        paraQue: "Implementa la integración real con <code>apientidades/v1</code>: autenticación JWT, manejo de errores RFC 7807 y envío en lotes.",
+        pasos: ["Autentica con API Key para obtener el JWT y renuévalo si caduca.", "Divide las celdas en lotes (chunking) respetando el máximo permitido.", "Captura y formatea errores HTTP siguiendo RFC 7807."],
+        ojo: "Respeta el límite máximo de elementos por petición."
+      },
+      5: {
+        paraQue: "Audita el HTML de un portal para comprobar el Soporte Web (ICS): buscador, accesibilidad RD 1112/2018 y fechas futuras.",
+        pasos: ["Busca etiquetas/patrones de buscador y declaración de accesibilidad en el HTML.", "Extrae fechas y comprueba si superan la fecha de evaluación.", "Calcula el ICS resultante."],
+        ojo: "Usa expresiones regulares o búsqueda insensible a mayúsculas."
+      },
+      6: {
+        paraQue: "Analiza datasets de CKAN para descubrir entidades que sacaron 10 por efecto techo pero bajaron su nota real obligatoria (ICPA).",
+        pasos: ["Compara la variación de ICPA entre periodos.", "Filtra las entidades donde ITCanarias se mantuvo en 10 pero ICPA cayó.", "Devuelve el listado ordenado."],
+        ojo: "El efecto techo oculta caídas cuando <code>ICPA + ITV &gt;= 10</code>."
+      },
+      7: {
+        paraQue: "Valida que las fichas de datos abiertos cumplan el estándar DCAT-AP / CKAN antes de federarse con datos.gob.es.",
+        pasos: ["Comprueba los campos obligatorios (título, descripción, licencia, formato, fecha).", "Valida tipos y valores no vacíos.", "Devuelve si es válido y la lista de errores."],
+        ojo: "Un campo con solo espacios (<code>'   '</code>) cuenta como vacío."
+      },
+      8: {
+        paraQue: "Une todo en un pipeline E2E de pre-auditoría: URLs, formatos, soporte web y cálculo final ITCanarias.",
+        pasos: ["Valida entradas y clasifica formatos/enlaces.", "Calcula ICIO, ICS, ICPA, ITV e ITCanarias.", "Genera el diagnóstico final con recomendaciones."],
+        ojo: "Reutiliza la lógica limpia de los módulos anteriores sin duplicar reglas."
+      }
+    };
+
+    function renderDidactic(id) {
+      const box = document.getElementById("p-didactic");
+      const g = DIDACTIC_GUIDE[id];
+      if (!g) { box.innerHTML = "Sigue la firma y requisitos arriba."; return; }
+      box.innerHTML = `
+        <div style="margin-bottom:6px;"><strong>Para qué sirve:</strong> ${g.paraQue}</div>
+        <div style="margin-bottom:6px;"><strong>Pasos para resolverlo:</strong>
+          <ol style="margin:4px 0 0 18px; padding:0;">${g.pasos.map(s => `<li>${s}</li>`).join("")}</ol>
+        </div>
+        <div style="color:#fde68a; font-size:12.5px;"><strong>Ojo:</strong> ${g.ojo}</div>
+      `;
+    }
+
+    function renderRoadmap() {
+      const box = document.getElementById("roadmap-list");
+      const levels = [
+        { nivel: 0, name: "Nivel 0 · Calentamiento Python" },
+        { nivel: 1, name: "Nivel 1 · Fundamentos T-Canaria" },
+        { nivel: 2, name: "Nivel 2 · Retos Avanzados" }
+      ];
+      box.innerHTML = levels.map(lv => {
+        const items = PROBLEMS.filter(p => (p.nivel ?? 1) === lv.nivel);
+        const rows = items.map(p => {
+          const sc = Number(PROGRESS.scores[String(p.id)] || 0);
+          const color = sc === 100 ? "var(--ok)" : sc > 0 ? "var(--warn)" : "var(--muted)";
+          return `<div class="gl-card" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center;" onclick="selectProblem(${p.id}); document.getElementById('roadmap-modal').classList.remove('open');">
+            <div>
+              <div class="gl-term" style="font-size:13.5px;">${escapeHtml(p.titulo)}</div>
+              <div style="font-size:12px; color:var(--muted);">${escapeHtml(p.modulo)} · ${DIDACTIC_GUIDE[p.id]?.paraQue || ""}</div>
+            </div>
+            <span style="font-family:var(--mono); font-weight:700; color:${color}; margin-left:12px;">${sc}/100</span>
+          </div>`;
+        }).join("");
+        return `<div style="margin-bottom:8px;"><div class="section-lbl" style="margin:4px 0 6px;">${lv.name}</div><div style="display:grid; gap:8px;">${rows}</div></div>`;
+      }).join("");
+    }
+
+    document.getElementById("btn-roadmap").onclick = () => {
+      renderRoadmap();
+      document.getElementById("roadmap-modal").classList.add("open");
+    };
+    document.getElementById("btn-close-roadmap").onclick = () => {
+      document.getElementById("roadmap-modal").classList.remove("open");
+    };
+    document.getElementById("roadmap-modal").onclick = (e) => {
+      if (e.target.id === "roadmap-modal") e.target.classList.remove("open");
+    };
+
     const GLOSSARY = [
       {
         term: "ICIO",
