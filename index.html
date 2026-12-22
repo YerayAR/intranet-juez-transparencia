@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Intranet Juez · T-Canaria &amp; Transparencia</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #283548;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      height: 54px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+    .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .header-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+    .score-pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+    .score-pill strong { color: var(--ok); }
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 260px 1fr 1.15fr;
+      min-height: 0;
+    }
+    @media (max-width: 1024px) {
+      body { height: auto; overflow: auto; }
+      .main { grid-template-columns: 1fr; }
+    }
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sidebar-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--muted);
+      margin: 4px 6px 6px;
+    }
+    .prob-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .prob-btn:hover { background: var(--panel-2); }
+    .prob-btn.active { background: #0f2942; border-color: var(--accent-dark); }
+    .badge-pts {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .badge-pts.full { background: rgba(34,197,94,0.16); color: var(--ok); }
+    .badge-pts.part { background: rgba(245,158,11,0.18); color: var(--warn); }
+
+    .pane {
+      overflow-y: auto;
+      padding: 18px 20px;
+      border-right: 1px solid var(--border);
+      min-height: 0;
+    }
+    .pane h2 { margin: 0 0 6px; font-size: 18px; }
+    .meta-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; font-size: 12px; }
+    .tag {
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .tag.diff-Iniciosuave { color: #38bdf8; border-color: #0284c7; }
+    .tag.diff-Facil { color: var(--ok); }
+    .tag.diff-Media { color: var(--warn); }
+    .tag.diff-Dificil { color: var(--err); }
+    .desc { font-size: 14px; line-height: 1.55; color: #cbd5e1; }
+    .desc code, .req-list code, .hint-box code {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      background: var(--panel-2);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #7dd3fc;
+    }
+    .section-lbl {
+      margin: 16px 0 8px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    pre.box {
+      background: #060a14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      margin: 0;
+      color: #e2e8f0;
+    }
+    .req-list { padding-left: 18px; margin: 0; font-size: 13.5px; line-height: 1.55; color: #cbd5e1; }
+    .req-list li { margin-bottom: 5px; }
+    details {
+      margin-top: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+    summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+
+    .editor-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg);
+    }
+    .toolbar {
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    button.action {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.action:hover { filter: brightness(1.12); }
+    button.primary {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    button.run-btn {
+      background: #15803d;
+      border-color: #22c55e;
+      color: #ffffff;
+    }
+    .editor-wrap {
+      position: relative;
+      flex: 1.25;
+      min-height: 240px;
+      background: #070b14;
+      overflow: hidden;
+    }
+    pre#code-backdrop,
+    textarea#code-editor {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 14px 16px;
+      border: none;
+      outline: none;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.5;
+      tab-size: 4;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+    pre#code-backdrop {
+      pointer-events: none;
+      color: #e2e8f0;
+      background: transparent;
+      z-index: 1;
+    }
+    textarea#code-editor {
+      resize: none;
+      background: transparent;
+      color: transparent;
+      caret-color: #38bdf8;
+      z-index: 2;
+    }
+    textarea#code-editor::selection {
+      background: rgba(56, 189, 248, 0.28);
+      color: transparent;
+    }
+    .tok-com { color: #6a9955; font-style: italic; }
+    .tok-str { color: #ce9178; }
+    .tok-kw  { color: #c586c0; font-weight: 600; }
+    .tok-bi  { color: #4ec9b0; }
+    .tok-fn  { color: #dcdcaa; }
+    .tok-num { color: #b5cea8; }
+    .tok-dec { color: #f59e0b; }
+    .results-pane {
+      flex: 0.9;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 12px 16px;
+      min-height: 180px;
+    }
+    .res-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .case-row {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      margin-bottom: 7px;
+      background: var(--bg);
+      font-size: 12.5px;
+    }
+    .case-top { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+    .case-detail { margin-top: 4px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); word-break: break-word; }
+    .status-ok { color: var(--ok); }
+    .status-err { color: var(--err); }
+    .notion-box {
+      margin-top: 14px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+      background: rgba(56,189,248,0.04);
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: min(860px, 100%);
+      max-height: 86vh;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .modal-search {
+      width: 100%;
+      padding: 9px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+    }
+    .modal-body {
+      padding: 14px 18px 18px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .gl-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 13px;
+    }
+    .gl-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .gl-term { font-weight: 700; font-size: 14.5px; color: #7dd3fc; }
+    .gl-cat { font-size: 11px; color: var(--muted); background: var(--panel-2); padding: 2px 8px; border-radius: 999px; }
+    .gl-full { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
+    .gl-plain { font-size: 13.5px; line-height: 1.5; color: var(--text); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>Intranet Juez · Beca Comisionado de Transparencia</span>
+    </div>
+    <div class="header-right">
+      <button class="action primary" id="btn-glossary">Glosario de términos (ICIO, ICS, ITV...)</button>
+      <span class="score-pill">Puntuación total: <strong id="total-score">0</strong> / <span id="max-total-score">1400</span> pts</span>
+      <button class="action" id="btn-reset-all" title="Borrar puntuaciones guardadas">Reiniciar progreso</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside class="sidebar">
+      <div id="problem-list"></div>
+      <div class="notion-box">
+        <strong>Cómo funciona (estilo LeetCode):</strong><br />
+        1. Mantén exactamente el nombre y firma de la función/clase.<br />
+        2. Pulsa <strong>Evaluar (Ctrl+Enter)</strong> para ejecutar casos reales y casos límite.<br />
+        3. Cada test suma puntos hasta <strong>100/100</strong>.
+      </div>
+    </aside>
+
+    <section class="pane" id="problem-pane">
+      <h2 id="p-title">Cargando...</h2>
+      <div class="meta-tags" id="p-tags"></div>
+      <div class="desc" id="p-desc"></div>
+
+      <div class="section-lbl">Firma requerida</div>
+      <pre class="box" id="p-sig"></pre>
+
+      <div class="section-lbl">Capacidades evaluadas y requisitos</div>
+      <ul class="req-list" id="p-reqs"></ul>
+
+      <div class="section-lbl">Ejemplo</div>
+      <pre class="box" id="p-ex"></pre>
+
+      <div id="chuleta-wrap" style="display:none;">
+        <div class="section-lbl">Chuleta rápida de sintaxis Python</div>
+        <pre class="box" id="p-chuleta" style="border-color:#0284c7; color:#bae6fd;"></pre>
+      </div>
+
+      <details>
+        <summary>Ver pistas (estilo LeetCode)</summary>
+        <ul class="req-list hint-box" id="p-hints" style="margin-top:8px;"></ul>
+      </details>
+    </section>
+
+    <section class="editor-pane">
+      <div class="toolbar">
+        <span style="font-size:12px; color:var(--muted);">Python 3.12 · Ejecución aislada (timeout 15 s)</span>
+        <div class="btn-group">
+          <button class="action" id="btn-template">Restaurar plantilla</button>
+          <button class="action" id="btn-solution">Cargar solución</button>
+          <button class="action run-btn" id="btn-run">Evaluar (Ctrl+Enter)</button>
+        </div>
+      </div>
+      <div class="editor-wrap">
+        <pre id="code-backdrop" aria-hidden="true"><code id="code-highlight"></code></pre>
+        <textarea id="code-editor" spellcheck="false"></textarea>
+      </div>
+      <div class="results-pane" id="results-pane">
+        <div style="color:var(--muted); font-size:13px;">Escribe tu solución y pulsa <strong>Evaluar</strong> para ver los resultados de cada caso de prueba y tu puntuación.</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let PROBLEMS = [];
+    let PROGRESS = { scores: {}, codes: {} };
+    let currentId = 101;
+
+    async function init() {
+      const res = await fetch("/api/problems");
+      const data = await res.json();
+      PROBLEMS = data.problems;
+      PROGRESS = data.progress || { scores: {}, codes: {} };
+      document.getElementById("max-total-score").textContent = PROBLEMS.length * 100;
+      renderList();
+      selectProblem(PROBLEMS[0]?.id || 101);
+    }
+
+    function updateTotalScore() {
+      const total = Object.values(PROGRESS.scores || {}).reduce((a, b) => a + Number(b || 0), 0);
+      document.getElementById("total-score").textContent = total;
+    }
+
+    function renderList() {
+      updateTotalScore();
+      const box = document.getElementById("problem-list");
+      box.innerHTML = "";
+      const groups = [
+        { nivel: 0, label: "Nivel 0 · Calentamiento (Inicio)" },
+        { nivel: 1, label: "Nivel 1 · Fundamentos T-Canaria" },
+        { nivel: 2, label: "Nivel 2 · Retos Avanzados" },
+      ];
+      groups.forEach((g) => {
+        const items = PROBLEMS.filter((p) => (p.nivel ?? 1) === g.nivel);
+        if (!items.length) return;
+        const h = document.createElement("div");
+        h.className = "sidebar-title";
+        h.style.marginTop = "10px";
+        h.textContent = `${g.label} (${items.length})`;
+        box.appendChild(h);
+        items.forEach((p) => {
+          const sc = Number(PROGRESS.scores[String(p.id)] || 0);
+          const btn = document.createElement("button");
+          btn.className = `prob-btn ${p.id === currentId ? "active" : ""}`;
+          const cls = sc === 100 ? "full" : sc > 0 ? "part" : "";
+          btn.innerHTML = `
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.titulo}</span>
+            <span class="badge-pts ${cls}">${sc}/100</span>
+          `;
+          btn.onclick = () => selectProblem(p.id);
+          box.appendChild(btn);
+        });
+      });
+    }
+
+    function selectProblem(id) {
+      if (currentId && document.getElementById("code-editor").value) {
+        PROGRESS.codes[String(currentId)] = document.getElementById("code-editor").value;
+      }
+      currentId = id;
+      const p = PROBLEMS.find((x) => x.id === id);
+      renderList();
+      document.getElementById("p-title").textContent = p.titulo;
+      const diffKey = p.dificultad.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "");
+      document.getElementById("p-tags").innerHTML = `
+        <span class="tag diff-${diffKey}">${p.dificultad}</span>
+        <span class="tag">${p.modulo}</span>
+      `;
+      document.getElementById("p-desc").innerHTML = p.descripcion;
+      document.getElementById("p-sig").innerHTML = highlightPython(p.firma);
+      document.getElementById("p-reqs").innerHTML = p.requisitos.map((r) => `<li>${r}</li>`).join("");
+      document.getElementById("p-ex").textContent = p.ejemplo;
+      const chWrap = document.getElementById("chuleta-wrap");
+      if (p.chuleta) {
+        chWrap.style.display = "block";
+        document.getElementById("p-chuleta").innerHTML = highlightPython(p.chuleta);
+      } else {
+        chWrap.style.display = "none";
+      }
+      document.getElementById("p-hints").innerHTML = p.pistas.map((h) => `<li>${h}</li>`).join("");
+      setEditorCode(PROGRESS.codes[String(id)] || p.plantilla);
+      document.getElementById("results-pane").innerHTML = `<div style="color:var(--muted); font-size:13px;">Listo para evaluar el ejercicio ${id}.</div>`;
+    }
+
+    async function runEvaluation() {
+      const pane = document.getElementById("results-pane");
+      const code = document.getElementById("code-editor").value;
+      PROGRESS.codes[String(currentId)] = code;
+      pane.innerHTML = `<div style="color:var(--accent); font-size:13px;">Ejecutando pruebas en subproceso aislado...</div>`;
+      const res = await fetch("/api/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ problem_id: currentId, code }),
+      });
+      const r = await res.json();
+      if (r.best_score !== undefined) {
+        PROGRESS.scores[String(currentId)] = r.best_score;
+        renderList();
+      }
+      if (!r.ok && r.error) {
+        pane.innerHTML = `
+          <div class="res-header">
+            <span class="status-err"><strong>Error de ejecución (0 / 100 pts)</strong></span>
+            <span style="color:var(--muted);">${r.ms} ms</span>
+          </div>
+          <pre class="box" style="border-color:var(--err); color:#fca5a5;">${escapeHtml(r.error)}</pre>
+        `;
+        return;
+      }
+      const cls = r.score === r.max_score ? "status-ok" : "status-err";
+      const rows = (r.cases || []).map((c) => `
+        <div class="case-row">
+          <div class="case-top">
+            <span class="${c.ok ? "status-ok" : "status-err"}">${c.ok ? "✔" : "✘"} ${escapeHtml(c.nombre)}</span>
+            <span>${c.ok ? c.puntos : 0} / ${c.puntos} pts</span>
+          </div>
+          <div class="case-detail">${escapeHtml(c.detalle || "")}</div>
+        </div>
+      `).join("");
+      pane.innerHTML = `
+        <div class="res-header">
+          <span class="${cls}"><strong>Resultado: ${r.score} / ${r.max_score} pts</strong></span>
+          <span style="color:var(--muted);">Tiempo: ${r.ms} ms · Mejor: ${r.best_score}/100</span>
+        </div>
+        ${rows}
+      `;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    const PY_KEYWORDS = new Set([
+      "False", "None", "True", "and", "as", "assert", "async", "await",
+      "break", "class", "continue", "def", "del", "elif", "else", "except",
+      "finally", "for", "from", "global", "if", "import", "in", "is",
+      "lambda", "nonlocal", "not", "or", "pass", "raise", "return",
+      "try", "while", "with", "yield"
+    ]);
+    const PY_BUILTINS = new Set([
+      "abs", "all", "any", "bool", "dict", "enumerate", "Exception",
+      "filter", "float", "int", "isinstance", "KeyError", "len", "list",
+      "map", "max", "min", "print", "range", "round", "set", "sorted",
+      "str", "sum", "tuple", "type", "TypeError", "ValueError", "zip"
+    ]);
+
+    function highlightPython(code) {
+      const tokenRe = /(#[^\n]*)|([fFrRbBuU]{0,2}"""[\s\S]*?"""|[fFrRbBuU]{0,2}'''[\s\S]*?'''|[fFrRbBuU]{0,2}"(?:\\.|[^"\\\n])*"|[fFrRbBuU]{0,2}'(?:\\.|[^'\\\n])*')|(@[A-Za-z_][A-Za-z0-9_.]*)|(\b(?:0[xXbBoO][0-9A-Fa-f_]+|\d+(?:\.\d+)?)\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+      let out = "";
+      let last = 0;
+      let prevWord = "";
+      for (const m of code.matchAll(tokenRe)) {
+        const idx = m.index;
+        if (idx > last) out += escapeHtml(code.slice(last, idx));
+        const [full, com, str, dec, num, word] = m;
+        if (com) {
+          out += `<span class="tok-com">${escapeHtml(com)}</span>`;
+          prevWord = "";
+        } else if (str) {
+          out += `<span class="tok-str">${escapeHtml(str)}</span>`;
+          prevWord = "";
+        } else if (dec) {
+          out += `<span class="tok-dec">${escapeHtml(dec)}</span>`;
+          prevWord = "";
+        } else if (num) {
+          out += `<span class="tok-num">${escapeHtml(num)}</span>`;
+          prevWord = "";
+        } else if (word) {
+          if (PY_KEYWORDS.has(word)) {
+            out += `<span class="tok-kw">${word}</span>`;
+          } else if (prevWord === "def" || prevWord === "class") {
+            out += `<span class="tok-fn">${word}</span>`;
+          } else if (PY_BUILTINS.has(word)) {
+            out += `<span class="tok-bi">${word}</span>`;
+          } else {
+            out += escapeHtml(word);
+          }
+          prevWord = word;
+        }
+        last = idx + full.length;
+      }
+      if (last < code.length) out += escapeHtml(code.slice(last));
+      if (code.endsWith("\n")) out += " ";
+      return out;
+    }
+
+    function syncHighlight() {
+      const ed = document.getElementById("code-editor");
+      const hi = document.getElementById("code-highlight");
+      const bd = document.getElementById("code-backdrop");
+      hi.innerHTML = highlightPython(ed.value);
+      bd.scrollTop = ed.scrollTop;
+      bd.scrollLeft = ed.scrollLeft;
+    }
+
+    function setEditorCode(val) {
+      const ed = document.getElementById("code-editor");
+      ed.value = val;
+      syncHighlight();
+    }
+
+    document.getElementById("btn-run").onclick = runEvaluation;
+    document.getElementById("btn-template").onclick = () => {
+      const p = PROBLEMS.find((x) => x.id === currentId);
+      setEditorCode(p.plantilla);
+    };
+    document.getElementById("btn-solution").onclick = async () => {
+      const res = await fetch(`/api/solution/${currentId}`);
+      const data = await res.json();
+      setEditorCode(data.solucion);
+    };
+    document.getElementById("btn-reset-all").onclick = async () => {
+      await fetch("/api/reset", { method: "POST" });
+      PROGRESS = { scores: {}, codes: {} };
+      renderList();
+      selectProblem(currentId);
+    };
+
+    const editor = document.getElementById("code-editor");
+    const backdrop = document.getElementById("code-backdrop");
+    editor.addEventListener("input", syncHighlight);
+    editor.addEventListener("scroll", () => {
+      backdrop.scrollTop = editor.scrollTop;
+      backdrop.scrollLeft = editor.scrollLeft;
+    });
+    editor.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        editor.value = editor.value.substring(0, start) + "    " + editor.value.substring(end);
+        editor.selectionStart = editor.selectionEnd = start + 4;
+        syncHighlight();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        runEvaluation();
+      }
+    });
+
+    init();
+  </script>
+
+  <!-- Modal Glosario -->
+  <div class="modal-backdrop" id="glossary-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <strong style="font-size:15px;">Diccionario rápido: ¿qué significa cada sigla?</strong>
+          <div style="font-size:12px; color:var(--muted);">Explicado en lenguaje llano para saber qué estás calculando o validando en cada ejercicio.</div>
+        </div>
+        <button class="action" id="btn-close-glossary">Cerrar (Esc)</button>
+      </div>
+      <div style="padding:10px 18px; border-bottom:1px solid var(--border); background:var(--panel);">
+        <input id="glossary-search" class="modal-search" type="search" placeholder="Busca un término: ICIO, ICS, ICPA, ITV, CKAN, RFC 7807, WAF, Cl@ve..." />
+      </div>
+      <div class="modal-body" id="glossary-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const GLOSSARY = [
+      {
+        term: "ICIO",
+        full: "Indicador de Cumplimiento de la Información Obligatoria",
+        cat: "Indicadores y Notas",
+        plain: "Mide si la entidad ha publicado los DATOS que exige la ley (contratos, sueldos, presupuestos, subvenciones...). Va de 0 a 1 y pesa el 70 % de la nota obligatoria. Cada dato se puntúa mirando 5 cosas: Contenido (40 %, si es 0 anula todo el ítem), Actualización (30 %, fecha visible y no futura), Reutilización (20 %, mejor CSV/ODS/JSON que PDF escaneado), Forma de publicación (5 %, enlace directo) y Accesibilidad (5 %)."
+      },
+      {
+        term: "ICS",
+        full: "Indicador de Cumplimiento del Soporte Web",
+        cat: "Indicadores y Notas",
+        plain: "Mide si la PÁGINA WEB donde publican los datos está bien hecha y es fácil de usar. Va de 0 a 1 y pesa el 30 % de la nota obligatoria. Se divide en 4 partes iguales (25 % cada una): 1) Accesibilidad web, 2) Lugar de publicación (pestaña clara de Transparencia en la portada), 3) Estructura ordenada y 4) Buscador interno que funcione."
+      },
+      {
+        term: "ICPA",
+        full: "Indicador de Cumplimiento en Publicidad Activa",
+        cat: "Indicadores y Notas",
+        plain: "Es la nota obligatoria (de 0 a 10) juntando los datos publicados (ICIO) y la calidad de la web (ICS). Fórmula: ICPA = (ICIO * 7) + (ICS * 3)."
+      },
+      {
+        term: "ITV",
+        full: "Indicador de Transparencia Voluntaria",
+        cat: "Indicadores y Notas",
+        plain: "Son PUNTOS EXTRA opcionales (de 0 a +1 punto) por hacer cosas buenas que la ley no exige (ej. publicar informes propios o entregar la declaración a tiempo sin pedir prórroga). Nunca resta si vale 0."
+      },
+      {
+        term: "ITCanarias",
+        full: "Índice de Transparencia de Canarias",
+        cat: "Indicadores y Notas",
+        plain: "Es la NOTA FINAL OFICIAL (de 0 a 10) que aparece publicada en el ranking del Comisionado. Fórmula: ITCanarias = min(10, ICPA + ITV). Si la suma pasa de 10, se corta en 10 (efecto techo)."
+      },
+      {
+        term: "T-Canaria (3.0)",
+        full: "Plataforma telemática de evaluación del Comisionado",
+        cat: "Plataformas y Ley",
+        plain: "Es la aplicación web principal que usa el Comisionado (y los ayuntamientos/entidades) para rellenar su autoevaluación anual, verificar enlaces, revisar alegaciones y generar los informes de notas. Tiene estados del 0 (SinAbrir) al 6 (Finalizada)."
+      },
+      {
+        term: "Mapa de Obligaciones",
+        full: "Catálogo parametrizado de ítems a publicar",
+        cat: "Plataformas y Ley",
+        plain: "Es la lista de preguntas/datos que tiene que publicar cada entidad según su tamaño y tipo. Un Ayuntamiento tiene más de 100 ítems; una entidad privada subvencionada solo unas 14-16. (Ojo: en censos de la web sale 'MADO, S.A.' que es el nombre de una empresa evaluada, no confundir)."
+      },
+      {
+        term: "Derecho de Acceso",
+        full: "Solicitudes ciudadanas de información pública",
+        cat: "Plataformas y Ley",
+        plain: "Cuando un ciudadano pide un dato que no está publicado. En T-Canaria, las administraciones públicas tienen que rellenar una tabla estadística (cuadrante) con cuántas peticiones recibieron y respondieron; las entidades privadas están EXENTAS."
+      },
+      {
+        term: "canariastransparente.org",
+        full: "Portal de transparencia estandarizado gratuito",
+        cat: "Plataformas y Ley",
+        plain: "Una web gratuita prefabricada que el Comisionado presta a las entidades privadas obligadas que no tienen dinero ni informáticos para hacerse un portal propio (lo usa ~40 %). Se conecta automáticamente con T-Canaria."
+      },
+      {
+        term: "Ley 12/2014 (art. 2 y art. 3)",
+        full: "Ley de Transparencia de Canarias",
+        cat: "Plataformas y Ley",
+        plain: "La ley autonómica que da sentido a todo esto. El art. 2 dice qué entidades públicas están obligadas (Gobierno, cabildos, ayuntamientos, universidades...). El art. 3 dice qué entidades privadas están obligadas (partidos, sindicatos y asociaciones/empresas con subvenciones >60.000 € del Gobierno de Canarias, >100.000 € de varias AAPP o >5.000 € si suponen >30%/40% de sus ingresos)."
+      },
+      {
+        term: "RD 1112/2018 y EN 301 549",
+        full: "Normas de accesibilidad web",
+        cat: "Técnico y API",
+        plain: "Reglas técnicas para que una web sea usable por personas con discapacidad (lectores de pantalla, contraste, Declaración de Accesibilidad). El RD 1112/2018 aplica al sector público y la norma europea EN 301 549 a entidades privadas."
+      },
+      {
+        term: "CSV / ODS / XLSX / PDF escaneado",
+        full: "Escala de formatos abiertos (Reutilización)",
+        cat: "Técnico y API",
+        plain: "Si publican contratos en PDF escaneado (una foto), un programa no puede leer los datos: mínima nota. HTML o PDF normal es intermedio. XLSX (Excel) es legible pero propietario. CSV, ODS (LibreOffice), JSON y XML son abiertos y reutilizables: máxima nota."
+      },
+      {
+        term: "Bytes mágicos",
+        full: "Cabecera binaria real de un archivo",
+        cat: "Técnico y API",
+        plain: "Los primeros bytes por dentro de un archivo (por ejemplo '%PDF-' para PDF o 'PK\\x03\\x04' para ZIP/ODS/XLSX). Sirven para saber de verdad qué formato es aunque alguien lo haya renombrado mal."
+      },
+      {
+        term: "CKAN y DCAT-AP",
+        full: "Gestor de Datos Abiertos y estándar de metadatos",
+        cat: "Técnico y API",
+        plain: "CKAN es el software libre donde el Comisionado y las administraciones suben sus CSV/JSON históricos. DCAT-AP es la ficha estándar de metadatos (título, descripción, licencia, fecha, formato) para que esos datos se compartan con datos.gob.es."
+      },
+      {
+        term: "API REST (apientidades/v1), API Key y JWT",
+        cat: "Técnico y API",
+        full: "Interfaz programática para automatizar cargas en T-Canaria",
+        plain: "Permite que un Cabildo o Ayuntamiento envíe sus enlaces y estadísticas a T-Canaria mediante código sin teclear a mano. Tu programa envía una clave fija (API Key) a /auth, recibe un pase temporal llamado JWT que dura 1 hora, y lo renueva con /auth/refresh."
+      },
+      {
+        term: "RFC 7807 y X-Correlation-ID",
+        full: "Formato estándar de errores y trazabilidad HTTP",
+        cat: "Técnico y API",
+        plain: "RFC 7807 es un formato estándar de JSON para errores de API (trae status, title y detail). X-Correlation-ID es una cabecera con un UUID único en cada petición para poder buscar en los logs exactamente qué falló."
+      },
+      {
+        term: "Chunking",
+        full: "Dividir envíos grandes en lotes pequeños",
+        cat: "Técnico y API",
+        plain: "La API de T-Canaria solo deja mandar hasta 2.000 celdas por petición en /derecho-acceso. Si tienes 4.500, haces chunking: las partes en 3 envíos (2.000 + 2.000 + 500)."
+      },
+      {
+        term: "WAF / 403 / 404 / 302",
+        full: "Códigos de respuesta y cortafuegos web",
+        cat: "Técnico y API",
+        plain: "404 = página borrada/rota. 302 = redirección a otra URL. 403 = acceso prohibido, muchas veces porque la web tiene un WAF (cortafuegos anti-bots) que bloquea al verificador automático de T-Canaria aunque en Chrome sí cargue."
+      },
+      {
+        term: "Cl@ve y firma PAdES",
+        full: "Identificación y firma electrónica oficial",
+        cat: "Plataformas y Ley",
+        plain: "Cl@ve es la pasarela para entrar con certificado digital o DNIe a T-Canaria. PAdES es la firma electrónica incrustada en PDF que sella oficialmente la declaración cuando se envía."
+      }
+    ];
+
+    function renderGlossary(filter = "") {
+      const q = filter.trim().toLowerCase();
+      const box = document.getElementById("glossary-list");
+      const items = GLOSSARY.filter((g) =>
+        !q ||
+        g.term.toLowerCase().includes(q) ||
+        g.full.toLowerCase().includes(q) ||
+        g.plain.toLowerCase().includes(q) ||
+        g.cat.toLowerCase().includes(q)
+      );
+      if (!items.length) {
+        box.innerHTML = `<div style="color:var(--muted); font-size:13px;">No hay términos que coincidan con "${escapeHtml(filter)}".</div>`;
+        return;
+      }
+      box.innerHTML = items.map((g) => `
+        <div class="gl-card">
+          <div class="gl-top">
+            <span class="gl-term">${escapeHtml(g.term)}</span>
+            <span class="gl-cat">${escapeHtml(g.cat)}</span>
+          </div>
+          <div class="gl-full">${escapeHtml(g.full)}</div>
+          <div class="gl-plain">${escapeHtml(g.plain)}</div>
+        </div>
+      `).join("");
+    }
+
+    const modal = document.getElementById("glossary-modal");
+    const glSearch = document.getElementById("glossary-search");
+    document.getElementById("btn-glossary").onclick = () => {
+      modal.classList.add("open");
+      renderGlossary(glSearch.value);
+      glSearch.focus();
+    };
+    document.getElementById("btn-close-glossary").onclick = () => modal.classList.remove("open");
+    modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") modal.classList.remove("open"); });
+    glSearch.addEventListener("input", (e) => renderGlossary(e.target.value));
+  </script>
+</body>
+</html>
