@@ -7,6 +7,9 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -57,6 +60,20 @@ class JudgeHandler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
             return
 
+        if parsed.path.startswith("/static/"):
+            fname = os.path.basename(parsed.path)
+            fpath = os.path.join(BASE_DIR, "static", fname)
+            if os.path.isfile(fpath):
+                ctype = "text/css; charset=utf-8" if fname.endswith(".css") else "application/javascript; charset=utf-8"
+                with open(fpath, "rb") as f:
+                    raw = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+
         if parsed.path == "/api/problems":
             prog = load_progress()
             safe_problems = [
@@ -99,6 +116,41 @@ class JudgeHandler(BaseHTTPRequestHandler):
             result["best_score"] = prog["scores"][str(pid)]
             result["total_score"] = sum(prog["scores"].values())
             self._send_json(200, result)
+            return
+
+        if parsed.path == "/api/run":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                code = str(body.get("code", ""))
+                snippet = str(body.get("snippet", ""))
+            except Exception as exc:
+                self._send_json(400, {"error": f"Payload inválido: {exc}"})
+                return
+
+            full_code = code if not snippet.strip() else f"{code}\n\n{snippet}\n"
+            t0 = time.perf_counter()
+            try:
+                proc = subprocess.run(
+                    [sys.executable, "-c", full_code],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                ms = round((time.perf_counter() - t0) * 1000, 1)
+                self._send_json(200, {
+                    "ok": proc.returncode == 0,
+                    "stdout": proc.stdout,
+                    "stderr": proc.stderr,
+                    "ms": ms,
+                })
+            except subprocess.TimeoutExpired:
+                self._send_json(200, {
+                    "ok": False,
+                    "stdout": "",
+                    "stderr": "Tiempo límite excedido (5 s). Revisa si hay un bucle infinito.",
+                    "ms": 5000,
+                })
             return
 
         if parsed.path == "/api/reset":
